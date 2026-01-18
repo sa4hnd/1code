@@ -11,6 +11,8 @@ import { skillsRouter } from "./skills"
 import { agentsRouter } from "./agents"
 import { commandsRouter } from "./commands"
 import { usageRouter } from "./usage"
+import { artifactsRouter } from "./artifacts"
+import { activitiesRouter } from "./activities"
 import { createGitRouter } from "../../git"
 import { BrowserWindow } from "electron"
 
@@ -32,6 +34,8 @@ export function createAppRouter(getWindow: () => BrowserWindow | null) {
     agents: agentsRouter,
     commands: commandsRouter,
     usage: usageRouter,
+    artifacts: artifactsRouter,
+    activities: activitiesRouter,
     // Git operations - named "changes" to match Superset API
     changes: createGitRouter(),
   })
