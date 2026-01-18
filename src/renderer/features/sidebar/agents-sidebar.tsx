@@ -89,6 +89,7 @@ import {
   justCreatedIdsAtom,
   undoStackAtom,
   gitPanelOpenAtom,
+  getWorkspaceCostAtomFamily,
   type UndoItem,
 } from "../agents/atoms"
 import { GitPanel } from "../git"
@@ -218,6 +219,29 @@ const ChatIcon = React.memo(function ChatIcon({
         </motion.div>
       )}
     </motion.div>
+  )
+})
+
+// Component to display workspace cost
+const WorkspaceCost = React.memo(function WorkspaceCost({
+  chatId,
+}: {
+  chatId: string
+}) {
+  const workspaceCost = useAtomValue(getWorkspaceCostAtomFamily(chatId))
+
+  if (workspaceCost.totalCostUsd <= 0) return null
+
+  const formatCost = (cost: number) => {
+    if (cost < 0.01) return `$${cost.toFixed(4)}`
+    if (cost < 1) return `$${cost.toFixed(3)}`
+    return `$${cost.toFixed(2)}`
+  }
+
+  return (
+    <span className="text-[10px] font-mono text-muted-foreground/60 tabular-nums">
+      {formatCost(workspaceCost.totalCostUsd)}
+    </span>
   )
 })
 
@@ -1885,6 +1909,7 @@ export function AgentsSidebar({
                                           </span>
                                         </>
                                       )}
+                                      <WorkspaceCost chatId={chat.id} />
                                       <span>
                                         {formatTime(
                                           chat.updatedAt?.toISOString() ??
@@ -2183,6 +2208,7 @@ export function AgentsSidebar({
                                           </span>
                                         </>
                                       )}
+                                      <WorkspaceCost chatId={chat.id} />
                                       <span>
                                         {formatTime(
                                           chat.updatedAt?.toISOString() ??

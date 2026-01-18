@@ -26,7 +26,8 @@ export interface MessageTokenData {
 }
 
 interface AgentContextIndicatorProps {
-  tokenData: MessageTokenData
+  tokenData?: MessageTokenData
+  sessionCostUsd?: number
   modelId?: ModelId
   className?: string
   onCompact?: () => void
@@ -42,6 +43,16 @@ function formatTokens(tokens: number): string {
     return `${(tokens / 1000).toFixed(1)}K`
   }
   return tokens.toString()
+}
+
+function formatCost(costUsd: number): string {
+  if (costUsd < 0.01) {
+    return `$${costUsd.toFixed(4)}`
+  }
+  if (costUsd < 1) {
+    return `$${costUsd.toFixed(3)}`
+  }
+  return `$${costUsd.toFixed(2)}`
 }
 
 // Circular progress component
@@ -95,16 +106,20 @@ function CircularProgress({
 
 export const AgentContextIndicator = memo(function AgentContextIndicator({
   tokenData,
+  sessionCostUsd = 0,
   modelId = "sonnet",
   className,
   onCompact,
   isCompacting,
   disabled,
 }: AgentContextIndicatorProps) {
-  const totalTokens = tokenData.totalInputTokens + tokenData.totalOutputTokens
+  // Handle undefined tokenData gracefully
+  const safeTokenData = tokenData ?? { totalInputTokens: 0, totalOutputTokens: 0, totalCostUsd: 0, messageCount: 0 }
+  const totalTokens = safeTokenData.totalInputTokens + safeTokenData.totalOutputTokens
   const contextWindow = CONTEXT_WINDOWS[modelId]
   const percentUsed = Math.min(100, (totalTokens / contextWindow) * 100)
-  const isEmpty = totalTokens === 0
+  const isEmpty = totalTokens === 0 && sessionCostUsd === 0
+  const hasCost = sessionCostUsd > 0
 
   const isClickable = onCompact && !disabled && !isCompacting
 
@@ -114,7 +129,7 @@ export const AgentContextIndicator = memo(function AgentContextIndicator({
         <div
           onClick={isClickable ? onCompact : undefined}
           className={cn(
-            "h-4 w-4 flex items-center justify-center",
+            "flex items-center gap-1.5",
             isClickable
               ? "cursor-pointer hover:opacity-70 transition-opacity"
               : "cursor-default",
@@ -122,33 +137,54 @@ export const AgentContextIndicator = memo(function AgentContextIndicator({
             className,
           )}
         >
-          <CircularProgress
-            percent={percentUsed}
-            size={14}
-            strokeWidth={2.5}
-            className={isCompacting ? "animate-pulse" : undefined}
-          />
+          {/* Cost display */}
+          {hasCost && (
+            <span className="text-[10px] font-mono text-muted-foreground/60">
+              {formatCost(sessionCostUsd)}
+            </span>
+          )}
+          {/* Context window circle */}
+          <div className="h-4 w-4 flex items-center justify-center">
+            <CircularProgress
+              percent={percentUsed}
+              size={14}
+              strokeWidth={2.5}
+              className={isCompacting ? "animate-pulse" : undefined}
+            />
+          </div>
         </div>
       </TooltipTrigger>
       <TooltipContent side="top" sideOffset={8}>
-        <p className="text-xs">
-          {isEmpty ? (
-            <span className="text-muted-foreground">
-              Context: 0 / {formatTokens(contextWindow)}
-            </span>
-          ) : (
-            <>
+        <div className="text-xs space-y-1">
+          {/* Cost info */}
+          {hasCost && (
+            <p>
+              <span className="text-muted-foreground">Session cost: </span>
               <span className="font-mono font-medium text-foreground">
-                {percentUsed.toFixed(1)}%
+                {formatCost(sessionCostUsd)}
               </span>
-              <span className="text-muted-foreground mx-1">·</span>
-              <span className="text-muted-foreground">
-                {formatTokens(totalTokens)} /{" "}
-                {formatTokens(contextWindow)} context
-              </span>
-            </>
+            </p>
           )}
-        </p>
+          {/* Context info */}
+          <p>
+            {isEmpty && !hasCost ? (
+              <span className="text-muted-foreground">
+                Context: 0 / {formatTokens(contextWindow)}
+              </span>
+            ) : (
+              <>
+                <span className="text-muted-foreground">Context: </span>
+                <span className="font-mono font-medium text-foreground">
+                  {percentUsed.toFixed(1)}%
+                </span>
+                <span className="text-muted-foreground mx-1">·</span>
+                <span className="text-muted-foreground">
+                  {formatTokens(totalTokens)} / {formatTokens(contextWindow)}
+                </span>
+              </>
+            )}
+          </p>
+        </div>
       </TooltipContent>
     </Tooltip>
   )

@@ -58,6 +58,7 @@ import {
   GitMerge,
   ListTree,
   MoreHorizontal,
+  PanelRight,
   Rows2,
   TerminalSquare,
 } from "lucide-react"
@@ -76,7 +77,7 @@ import { createPortal } from "react-dom"
 import { toast } from "sonner"
 import { trackMessageSent } from "../../../lib/analytics"
 import { apiFetch } from "../../../lib/api-fetch"
-import { soundNotificationsEnabledAtom, notificationModeAtom } from "../../../lib/atoms"
+import { soundNotificationsEnabledAtom, notificationModeAtom, activityFeedEnabledAtom } from "../../../lib/atoms"
 import { appStore } from "../../../lib/jotai-store"
 import { api } from "../../../lib/mock-api"
 import { trpc, trpcClient } from "../../../lib/trpc"
@@ -96,6 +97,7 @@ import {
   clearLoading,
   compactingSubChatsAtom,
   diffSidebarOpenAtomFamily,
+  getSessionCostAtomFamily,
   isPlanModeAtom,
   justCreatedIdsAtom,
   lastSelectedModelIdAtom,
@@ -1262,6 +1264,9 @@ function ChatViewInner({
   // Track compacting status from SDK
   const compactingSubChats = useAtomValue(compactingSubChatsAtom)
   const isCompacting = compactingSubChats.has(subChatId)
+
+  // Track session cost from message metadata
+  const sessionCost = useAtomValue(getSessionCostAtomFamily(subChatId))
 
   // Handler to trigger manual context compaction
   const handleCompact = useCallback(() => {
@@ -3422,7 +3427,7 @@ function ChatViewInner({
 
                     {/* Context window indicator - click to compact */}
                     <AgentContextIndicator
-                      messages={messages}
+                      sessionCostUsd={sessionCost.totalCostUsd}
                       onCompact={handleCompact}
                       isCompacting={isCompacting}
                       disabled={isStreaming}
@@ -3592,6 +3597,9 @@ export function ChatView({
   const [isDiffSidebarOpen, setIsDiffSidebarOpen] = useAtom(diffSidebarAtom)
   const [isTerminalSidebarOpen, setIsTerminalSidebarOpen] = useAtom(
     terminalSidebarOpenAtom,
+  )
+  const [isActivityFeedOpen, setIsActivityFeedOpen] = useAtom(
+    activityFeedEnabledAtom,
   )
   const [diffStats, setDiffStats] = useState({
     fileCount: 0,
@@ -4988,6 +4996,25 @@ export function ChatView({
                       </TooltipContent>
                     </Tooltip>
                   )}
+                {/* Activity Button - shows when activity panel is closed (desktop only) */}
+                {!isMobileFullscreen && !isActivityFeedOpen && (
+                  <Tooltip delayDuration={500}>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setIsActivityFeedOpen(true)}
+                        className="h-6 w-6 p-0 hover:bg-foreground/10 transition-colors text-foreground flex-shrink-0 rounded-md ml-2"
+                        aria-label="Open activity panel"
+                      >
+                        <PanelRight className="h-4 w-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom">
+                      Open activity
+                    </TooltipContent>
+                  </Tooltip>
+                )}
                 {/* Restore Button - shows when viewing archived workspace (desktop only) */}
                 {!isMobileFullscreen && isArchived && (
                   <Tooltip delayDuration={500}>

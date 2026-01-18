@@ -422,9 +422,35 @@ export const subChatFilesAtom = atom<Map<string, SubChatFileChange[]>>(
   new Map(),
 )
 
+// Custom storage for subChatToChat Map serialization
+const subChatToChatStorage = {
+  getItem: (key: string, initialValue: Map<string, string>) => {
+    const stored = localStorage.getItem(key)
+    if (!stored) return initialValue
+    try {
+      const parsed = JSON.parse(stored) as Array<[string, string]>
+      return new Map(parsed)
+    } catch {
+      return initialValue
+    }
+  },
+  setItem: (key: string, value: Map<string, string>) => {
+    localStorage.setItem(key, JSON.stringify(Array.from(value.entries())))
+  },
+  removeItem: (key: string) => {
+    localStorage.removeItem(key)
+  },
+}
+
 // Mapping from subChatId to chatId (workspace ID) for aggregating stats
+// Persisted to localStorage so workspace cost aggregation works after restart
 // Map<subChatId, chatId>
-export const subChatToChatMapAtom = atom<Map<string, string>>(new Map())
+export const subChatToChatMapAtom = atomWithStorage<Map<string, string>>(
+  "agents:subChatToChatMap",
+  new Map(),
+  subChatToChatStorage,
+  { getOnInit: true },
+)
 
 // Filter files for diff sidebar (null = show all files)
 // When set, AgentDiffView will only show files matching these paths
@@ -524,4 +550,83 @@ export const gitPanelHeightAtom = atomWithStorage<number>(
   250,
   undefined,
   { getOnInit: true },
+)
+
+// Session cost tracking per sub-chat
+// Accumulates cost data from message-metadata chunks
+// Persisted to localStorage so costs survive app restart
+export interface SessionCostData {
+  totalCostUsd: number
+  messageCount: number
+}
+
+// Custom storage for Map serialization
+const sessionCostStorage = {
+  getItem: (key: string, initialValue: Map<string, SessionCostData>) => {
+    const stored = localStorage.getItem(key)
+    if (!stored) return initialValue
+    try {
+      const parsed = JSON.parse(stored) as Array<[string, SessionCostData]>
+      return new Map(parsed)
+    } catch {
+      return initialValue
+    }
+  },
+  setItem: (key: string, value: Map<string, SessionCostData>) => {
+    localStorage.setItem(key, JSON.stringify(Array.from(value.entries())))
+  },
+  removeItem: (key: string) => {
+    localStorage.removeItem(key)
+  },
+}
+
+// Map<subChatId, SessionCostData> - persisted to localStorage
+export const sessionCostAtom = atomWithStorage<Map<string, SessionCostData>>(
+  "agents:sessionCosts",
+  new Map(),
+  sessionCostStorage,
+  { getOnInit: true },
+)
+
+// Helper to update session cost for a sub-chat
+export const updateSessionCost = (
+  setter: (fn: (prev: Map<string, SessionCostData>) => Map<string, SessionCostData>) => void,
+  subChatId: string,
+  costUsd: number,
+) => {
+  setter((prev) => {
+    const existing = prev.get(subChatId) ?? { totalCostUsd: 0, messageCount: 0 }
+    const newMap = new Map(prev)
+    newMap.set(subChatId, {
+      totalCostUsd: existing.totalCostUsd + costUsd,
+      messageCount: existing.messageCount + 1,
+    })
+    return newMap
+  })
+}
+
+// Get session cost for a specific sub-chat
+export const getSessionCostAtomFamily = atomFamily((subChatId: string) =>
+  atom((get) => get(sessionCostAtom).get(subChatId) ?? { totalCostUsd: 0, messageCount: 0 }),
+)
+
+// Workspace cost aggregation - sums all subChat costs for a workspace (chatId)
+export const getWorkspaceCostAtomFamily = atomFamily((chatId: string) =>
+  atom((get) => {
+    const sessionCosts = get(sessionCostAtom)
+    const subChatToChat = get(subChatToChatMapAtom)
+
+    let totalCostUsd = 0
+    let messageCount = 0
+
+    // Iterate through all session costs and sum those belonging to this workspace
+    for (const [subChatId, costData] of sessionCosts) {
+      if (subChatToChat.get(subChatId) === chatId) {
+        totalCostUsd += costData.totalCostUsd
+        messageCount += costData.messageCount
+      }
+    }
+
+    return { totalCostUsd, messageCount }
+  }),
 )

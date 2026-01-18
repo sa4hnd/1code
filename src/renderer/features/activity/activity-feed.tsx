@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo } from "react"
-import { useAtomValue, useSetAtom } from "jotai"
+import { useAtomValue, useSetAtom, useAtom } from "jotai"
 import {
   activityFeedEnabledAtom,
   toolActivityAtom,
@@ -29,6 +29,7 @@ import {
   FileCode,
   Wrench,
   Pin,
+  PanelRightClose,
 } from "lucide-react"
 
 // Tool icon components for display
@@ -146,7 +147,7 @@ function ActivityItem({
  */
 export function ActivityFeed({ className }: { className?: string }) {
   const allActivities = useAtomValue(toolActivityAtom)
-  const enabled = useAtomValue(activityFeedEnabledAtom)
+  const [enabled, setEnabled] = useAtom(activityFeedEnabledAtom)
   const clearActivities = useSetAtom(clearToolActivityAtom)
   const setActivities = useSetAtom(setToolActivitiesAtom)
   const setSelectedActivityId = useSetAtom(selectedActivityIdAtom)
@@ -261,16 +262,27 @@ export function ActivityFeed({ className }: { className?: string }) {
               </span>
             )}
           </div>
-          {activities.length > 0 && (
+          <div className="flex items-center gap-1">
+            {activities.length > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground"
+                onClick={handleClear}
+              >
+                Clear
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="sm"
-              className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground"
-              onClick={handleClear}
+              className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground"
+              onClick={() => setEnabled(false)}
+              title="Close Activity panel"
             >
-              Clear
+              <PanelRightClose className="w-4 h-4" />
             </Button>
-          )}
+          </div>
         </div>
 
         {/* Activity list */}

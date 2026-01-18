@@ -15,6 +15,8 @@ import {
   MODEL_ID_MAP,
   pendingAuthRetryMessageAtom,
   pendingUserQuestionsAtom,
+  sessionCostAtom,
+  updateSessionCost,
 } from "../atoms"
 import { useAgentSubChatStore } from "../stores/sub-chat-store"
 import {
@@ -221,6 +223,32 @@ export class IPCChatTransport implements ChatTransport<UIMessage> {
                   mcpServers: chunk.mcpServers,
                   plugins: chunk.plugins,
                   skills: chunk.skills,
+                })
+              }
+
+              // Handle message metadata - track cost and token data
+              if (chunk.type === "message-metadata") {
+                const costUsd = chunk.messageMetadata?.totalCostUsd
+                if (costUsd && costUsd > 0) {
+                  console.log("[COST] Tracking cost:", {
+                    subChatId: this.config.subChatId,
+                    costUsd,
+                  })
+                  // Update session cost atom
+                  updateSessionCost(
+                    (fn) => appStore.set(sessionCostAtom, fn(appStore.get(sessionCostAtom))),
+                    this.config.subChatId,
+                    costUsd,
+                  )
+                }
+              }
+
+              // Handle finish - also track cost if available
+              if (chunk.type === "finish" && chunk.messageMetadata?.totalCostUsd) {
+                // Cost is already tracked in message-metadata, so just log for debugging
+                console.log("[COST] Finish with cost:", {
+                  subChatId: this.config.subChatId,
+                  totalCostUsd: chunk.messageMetadata.totalCostUsd,
                 })
               }
 

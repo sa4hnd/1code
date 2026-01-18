@@ -75,6 +75,8 @@ export interface ChatInputAreaProps {
   isUploading: boolean
   // Pre-computed token data for context indicator (avoids passing messages array)
   messageTokenData: MessageTokenData
+  // Session cost from message metadata
+  sessionCostUsd?: number
   // Context
   subChatId: string
   parentChatId: string
@@ -206,6 +208,7 @@ export const ChatInputArea = memo(function ChatInputArea({
   onRemoveFile,
   isUploading,
   messageTokenData,
+  sessionCostUsd,
   subChatId,
   parentChatId,
   teamId,
@@ -771,6 +774,7 @@ export const ChatInputArea = memo(function ChatInputArea({
                   {/* Context window indicator - click to compact */}
                   <AgentContextIndicator
                     tokenData={messageTokenData}
+                    sessionCostUsd={sessionCostUsd}
                     onCompact={onCompact}
                     isCompacting={isCompacting}
                     disabled={isStreaming}
