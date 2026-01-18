@@ -1,5 +1,6 @@
 import { router, publicProcedure } from "../index"
 import { execSync } from "child_process"
+import { getClaudeShellEnvironment } from "../../claude"
 
 function getClaudeCodeTokenFromKeychain(): string | null {
   try {
@@ -15,7 +16,10 @@ function getClaudeCodeTokenFromKeychain(): string | null {
     const credentials = JSON.parse(output)
     return credentials?.claudeAiOauth?.accessToken || null
   } catch (error) {
-    console.error("[usage] Error getting token from keychain:", error)
+    // Only log if it's not a "not found" error
+    if (!(error instanceof Error && error.message.includes("could not be found"))) {
+      console.error("[usage] Error getting token from keychain:", error)
+    }
     return null
   }
 }
@@ -63,6 +67,22 @@ async function fetchAnthropicUsage(token: string): Promise<AnthropicUsageRespons
 
 export const usageRouter = router({
   getCurrentUsage: publicProcedure.query(async () => {
+    // Check if user is using custom API config (API key or proxy)
+    const shellEnv = getClaudeShellEnvironment()
+    const hasCustomConfig = !!(shellEnv.ANTHROPIC_API_KEY || shellEnv.ANTHROPIC_BASE_URL)
+
+    if (hasCustomConfig) {
+      // User is using their own API key/proxy - usage stats not available
+      return {
+        source: "custom_api" as const,
+        error: shellEnv.ANTHROPIC_BASE_URL
+          ? `Using custom API proxy: ${shellEnv.ANTHROPIC_BASE_URL}`
+          : "Using custom API key",
+        session: null,
+        weekly: null,
+      }
+    }
+
     const token = getClaudeCodeTokenFromKeychain()
 
     if (!token) {
